@@ -25,7 +25,7 @@ ZunxReward plugin writes to GitHub (online players / offline). Without it the pa
 **Join button:** it opens `zunx://join?ip=...&version=...&name=...`. If Zunx Client does not open, the address is copied and a message
 explains how to add it by hand. The launcher must register the `zunx://` link for the button to open it directly.
 
-**Add your server button:** open `index.html` and set `DISCORD` (near the top of the script) to your Discord invite link.
+**Add your server button:** open `index.html`.
 
 **Download page and ads:** in a normal browser the page shows a Download button (the newest release of `REPO` on GitHub, file name `ASSET`) and ad banners
 (Adsterra tags for 728x90, 320x50 and 300x250). Pressing Download opens the smartlink in a new tab and starts the download. Inside Zunx
