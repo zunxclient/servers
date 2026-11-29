@@ -82,10 +82,15 @@
 
   /* Join: ask the Zunx Client to open the server (zunx://join). If nothing opens, copy the address so the visitor can still get in. */
   function join(s) {
+    if (window.top !== window.self) { // inside a frame (preview / embed) browsers block custom links: open the page itself in a tab
+      var w = window.open(location.href, '_blank', 'noopener');
+      say(w ? 'Opened the server list in a new tab. Press Join there.' : 'This page is shown inside a frame, so the browser blocks the Join link. Open the page directly in a browser tab.');
+      return;
+    }
     var left = false, onLeave = function () { left = true; };
     window.addEventListener('blur', onLeave); document.addEventListener('visibilitychange', onLeave);
     var url = 'zunx://join?ip=' + encodeURIComponent(s.ip) + '&version=' + encodeURIComponent(s.version) + '&name=' + encodeURIComponent(s.name);
-    window.location.href = url;
+    var a = document.createElement('a'); a.href = url; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () {
       window.removeEventListener('blur', onLeave); document.removeEventListener('visibilitychange', onLeave);
       if (left) return;
