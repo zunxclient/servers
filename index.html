@@ -41,6 +41,16 @@
   .btn{display:inline-block;padding:8px 18px;border-radius:8px;background:var(--a);color:var(--a-text);font-weight:600;text-decoration:none}
   .btn:focus-visible{outline:2px solid var(--a);outline-offset:2px}
   button.ghost{background:transparent;color:var(--mute)}
+  #get{max-width:560px;margin:0 0 22px;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:var(--shadow)}
+  #get[hidden]{display:none}
+  #get .brand{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+  #get .brand img{width:44px;height:44px;border-radius:12px}
+  #get h1{margin:0;font-size:22px}
+  #get p{margin:0 0 14px;color:var(--mute)}
+  #dl{padding:12px 28px;font-size:16px}
+  #get .small{margin:10px 0 0;font-size:12.5px}
+  .adbox{display:block;border:0;max-width:100%;margin:14px 0}
+  .adslot{overflow-x:auto}
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(460px,calc(100% - 32px));padding:12px 16px;border-radius:12px;background:var(--text);color:var(--bg);box-shadow:var(--shadow);font-size:14px}
   .toast[hidden]{display:none}
   @media (prefers-reduced-motion:no-preference){button{transition:transform .08s}}
@@ -48,6 +58,14 @@
 </head>
 <body>
 <main>
+  <section id="get" hidden>
+    <div class="brand"><img src="zunx-logo.svg" alt=""><h1>Zunx Client</h1></div>
+    <p>A free Minecraft launcher. Download it, then press Join on any server below to play in one click.</p>
+    <button id="dl" type="button">Download for Windows</button>
+    <p class="small">Windows 10 / 11. Already installed? Just press Join on a server below.</p>
+    <div id="ad-rect" class="adslot"></div>
+  </section>
+  <div id="ad-top" class="adslot" hidden></div>
   <div class="bar"><input id="q" type="search" placeholder="Search servers…" aria-label="Search servers" autocomplete="off"><button id="add" type="button" class="alt">Add your server</button></div>
   <div id="list" class="grid" aria-live="polite"></div>
   <div id="empty" class="empty" hidden></div>
@@ -60,6 +78,13 @@
 <div id="toast" class="toast" role="status" hidden></div>
 <script>
 (function () {
+  var REPO = 'zunxclient/zunx';             // GitHub repository that holds the releases
+  var ASSET = 'Zunx-Client-Setup.exe';      // the installer must be attached to EVERY release under exactly this name
+  var DOWNLOAD_URL = 'https://github.com/' + REPO + '/releases/latest/download/' + ASSET; // always the newest release, no API, no 60-per-hour limit
+  var RELEASES_PAGE = 'https://github.com/' + REPO + '/releases/latest';
+  var SMARTLINK = 'https://ardance.org/4/4dab4e25b6439994189eed3a5bdda81f'; // ad page opened in a new tab when Download is pressed
+  var AD_HOST = 'https://bellnewyork.org/22/';
+  var ADS = { '300x250': '41bcbf3791e3ef47f818ee34ffa0a4e9', '728x90': '70456101fe259f5168ea1e8b236e3dec', '320x50': 'b9f243ac21adf91a9f0ea42b65cbe416' };
   var DISCORD = 'https://discord.gg/YOUR-INVITE'; // <- put your Discord invite link here
   var list = document.getElementById('list'), empty = document.getElementById('empty'), q = document.getElementById('q'), toast = document.getElementById('toast'), all = [], toastTimer;
   var txt = function (v, n) { return typeof v === 'string' ? v.trim().slice(0, n) : ''; };
@@ -82,9 +107,16 @@
 
   /* Join: ask the Zunx Client to open the server (zunx://join). If nothing opens, copy the address so the visitor can still get in. */
   function join(s) {
-    if (window.top !== window.self) { // inside a frame (preview / embed) browsers block custom links: open the page itself in a tab
-      var w = window.open(location.href, '_blank', 'noopener');
-      say(w ? 'Opened the server list in a new tab. Press Join there.' : 'This page is shown inside a frame, so the browser blocks the Join link. Open the page directly in a browser tab.');
+    if (window.top !== window.self) { // shown inside Zunx Client's Server list: ask the launcher (a frame cannot open zunx:// links itself)
+      var acked = false, onAck = function (e) { if (e.source === window.parent && e.data && e.data.zunx === 'ack') acked = true; };
+      window.addEventListener('message', onAck);
+      try { window.parent.postMessage({ zunx: 'join', ip: s.ip, version: s.version, name: s.name }, '*'); } catch (e) {}
+      setTimeout(function () {
+        window.removeEventListener('message', onAck);
+        if (acked) return;
+        var w = window.open(location.href, '_blank', 'noopener'); // not inside Zunx Client (or an old launcher): open the page in a tab instead
+        say(w ? 'Opened the server list in a new tab. Press Join there.' : 'This page is shown inside a frame, so the browser blocks the Join link. Open the page directly in a browser tab.');
+      }, 1200);
       return;
     }
     var left = false, onLeave = function () { left = true; };
@@ -134,6 +166,25 @@
     var f = q.value.trim().toLowerCase(), r = all.filter(function (s) { return !f || (s.name + ' ' + s.ip + ' ' + s.version + ' ' + s.tags.join(' ')).toLowerCase().indexOf(f) >= 0; });
     list.replaceChildren.apply(list, r.map(card));
     empty.hidden = r.length > 0; empty.textContent = all.length ? 'No server matches your search.' : 'No servers listed yet.';
+  }
+  /* Inside Zunx Client (the launcher shows this page in a frame) there is no download page and NO ads: only the server list.
+     In a normal browser: the download page + banners. Each banner lives in its own small frame because ad scripts write into their page. */
+  function adFrame(slot, size) {
+    var p = size.split('x'), w = +p[0], h = +p[1], f = document.createElement('iframe');
+    f.className = 'adbox'; f.width = w; f.height = h; f.setAttribute('scrolling', 'no'); f.title = 'Advertisement'; f.referrerPolicy = 'no-referrer-when-downgrade';
+    f.srcdoc = '<!doctype html><body style="margin:0"><script>atOptions={"key":"' + ADS[size] + '","format":"iframe","height":' + h + ',"width":' + w + ',"params":{}};<\/script><script data-cfasync="false" src="' + AD_HOST + ADS[size] + '"><\/script>';
+    slot.appendChild(f);
+  }
+  if (window.top === window.self) {
+    document.getElementById('get').hidden = false;
+    var top = document.getElementById('ad-top'); top.hidden = false;
+    adFrame(top, window.innerWidth >= 780 ? '728x90' : '320x50');
+    adFrame(document.getElementById('ad-rect'), '300x250');
+    document.getElementById('dl').onclick = function () {
+      window.open(SMARTLINK, '_blank', 'noopener'); // the ad page opens in a new tab ...
+      window.location.href = DOWNLOAD_URL;           // ... and the newest installer downloads here
+      say('Your download is starting. Run the installer, then come back and press Join. Nothing downloaded? Get it from ' + RELEASES_PAGE);
+    };
   }
   var dlg = document.getElementById('dlg');
   document.getElementById('discord').href = DISCORD;

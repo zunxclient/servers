@@ -26,3 +26,9 @@ ZunxReward plugin writes to GitHub (online players / offline). Without it the pa
 explains how to add it by hand. The launcher must register the `zunx://` link for the button to open it directly.
 
 **Add your server button:** open `index.html` and set `DISCORD` (near the top of the script) to your Discord invite link.
+
+**Download page and ads:** in a normal browser the page shows a Download button (the newest release of `REPO` on GitHub, file name `ASSET`) and ad banners
+(Adsterra tags for 728x90, 320x50 and 300x250). Pressing Download opens the smartlink in a new tab and starts the download. Inside Zunx
+Client (the page is shown in a frame) none of this appears: only the search bar and the servers.
+
+**Every release must include the installer named exactly `Zunx-Client-Setup.exe`** (copy and rename the built `Zunx-Client-Setup-x.x.x.exe` before uploading). The link `releases/latest/download/Zunx-Client-Setup.exe` then always gives the newest one and has no rate limit.
