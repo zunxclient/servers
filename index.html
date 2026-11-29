@@ -202,7 +202,8 @@
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
   var t; q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(draw, 150); });
   fetch('servers.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
-    .then(function (d) { all = (Array.isArray(d && d.servers) ? d.servers : []).map(clean).filter(Boolean); draw(); })
+    .then(function (d) { all = (Array.isArray(d && d.servers) ? d.servers : []).map(clean).filter(Boolean); draw();
+      if (location.hash === '#install' && all[0] && window.top === window.self) showInstall(all[0]); /* preview of the install popup: open the page with #install at the end */ })
     .catch(function () { empty.hidden = false; empty.textContent = 'Could not load the server list. Try again later.'; });
 })();
 </script>

@@ -30,3 +30,5 @@ explains how to add it by hand. The launcher must register the `zunx://` link fo
 **Join and install (like Roblox):** pressing Join tries to open Zunx Client (`zunx://`). If it does not open, a small "Install Zunx Client" popup offers the download (smartlink ad in a new tab + the newest installer). Inside Zunx Client (the page is shown in a frame) Join talks to the launcher and there is no download and no ads. Banner ads (728x90 / 320x50 top, 300x250 in the popup) show only in a normal browser.
 
 **Every release must include the installer named exactly `Zunx-Client-Setup.exe`** (copy and rename the built `Zunx-Client-Setup-x.x.x.exe` before uploading). The link `releases/latest/download/Zunx-Client-Setup.exe` then always gives the newest one and has no rate limit.
+
+Preview the install popup: open the page with `#install` at the end (for example `.../servers/#install`).
