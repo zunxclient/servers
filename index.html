@@ -49,6 +49,8 @@
   #get p{margin:0 0 14px;color:var(--mute)}
   #dl{padding:12px 28px;font-size:16px}
   #get .small{margin:10px 0 0;font-size:12.5px}
+  #inst{width:min(380px,calc(100% - 32px))}
+  #inst .small{font-size:12.5px;margin:0 0 8px}
   .adbox{display:block;border:0;max-width:100%;margin:14px 0}
   .adslot{overflow-x:auto}
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(460px,calc(100% - 32px));padding:12px 16px;border-radius:12px;background:var(--text);color:var(--bg);box-shadow:var(--shadow);font-size:14px}
@@ -58,13 +60,6 @@
 </head>
 <body>
 <main>
-  <section id="get" hidden>
-    <div class="brand"><img src="zunx-logo.svg" alt=""><h1>Zunx Client</h1></div>
-    <p>A free Minecraft launcher. Download it, then press Join on any server below to play in one click.</p>
-    <button id="dl" type="button">Download for Windows</button>
-    <p class="small">Windows 10 / 11. Already installed? Just press Join on a server below.</p>
-    <div id="ad-rect" class="adslot"></div>
-  </section>
   <div id="ad-top" class="adslot" hidden></div>
   <div class="bar"><input id="q" type="search" placeholder="Search servers…" aria-label="Search servers" autocomplete="off"><button id="add" type="button" class="alt">Add your server</button></div>
   <div id="list" class="grid" aria-live="polite"></div>
@@ -74,6 +69,14 @@
   <h2>Add your server</h2>
   <p>Join our Discord and ask for your server to be added. Send the server name, IP, Minecraft version and a logo.</p>
   <div class="actions"><button type="button" class="ghost" id="close">Close</button><a id="discord" class="btn" href="#" target="_blank" rel="noopener noreferrer">Join Discord</a></div>
+</dialog>
+<dialog id="inst">
+  <h2>Install Zunx Client</h2>
+  <p id="inst-text">Zunx Client did not open. Install it to join servers with one click.</p>
+  <div class="actions" style="justify-content:flex-start;margin-bottom:12px"><button type="button" id="dl">Download for Windows</button><button type="button" class="alt" id="retry">Try again</button></div>
+  <p class="small">Already installed? Press <b>Try again</b> and allow the browser to open Zunx Client. Or add <code id="inst-ip" style="display:inline-block;max-width:100%;vertical-align:bottom"></code> in Minecraft yourself.</p>
+  <div id="ad-rect" class="adslot"></div>
+  <div class="actions"><button type="button" class="ghost" id="inst-close">Close</button></div>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script>
@@ -113,10 +116,8 @@
       try { window.parent.postMessage({ zunx: 'join', ip: s.ip, version: s.version, name: s.name }, '*'); } catch (e) {}
       setTimeout(function () {
         window.removeEventListener('message', onAck);
-        if (acked) return;
-        var w = window.open(location.href, '_blank', 'noopener'); // not inside Zunx Client (or an old launcher): open the page in a tab instead
-        say(w ? 'Opened the server list in a new tab. Press Join there.' : 'This page is shown inside a frame, so the browser blocks the Join link. Open the page directly in a browser tab.');
-      }, 1200);
+        if (!acked) say('Zunx Client could not start this server from here. Update Zunx Client to the newest version and try again.');
+      }, 1500);
       return;
     }
     var left = false, onLeave = function () { left = true; };
@@ -126,10 +127,25 @@
     setTimeout(function () {
       window.removeEventListener('blur', onLeave); document.removeEventListener('visibilitychange', onLeave);
       if (left) return;
-      copy(s.ip);
-      say('Zunx Client did not open. The address ' + s.ip + ' was copied: open Zunx Client > Servers > ' + s.name + ' > Join, or paste it in Multiplayer > Add Server.');
+      showInstall(s);
     }, 1600);
   }
+
+  var inst = document.getElementById('inst'), instServer = null, instAd = false;
+  function showInstall(s) {
+    instServer = s; document.getElementById('inst-ip').textContent = s.ip;
+    document.getElementById('inst-text').textContent = 'Zunx Client did not open. Install it to join ' + s.name + ' with one click.';
+    if (!instAd) { instAd = true; adFrame(document.getElementById('ad-rect'), '300x250'); }
+    inst.showModal();
+  }
+  document.getElementById('inst-close').onclick = function () { inst.close(); };
+  inst.addEventListener('click', function (e) { if (e.target === inst) inst.close(); });
+  document.getElementById('retry').onclick = function () { inst.close(); if (instServer) join(instServer); };
+  document.getElementById('dl').onclick = function () {
+    window.open(SMARTLINK, '_blank', 'noopener'); // the ad page opens in a new tab ...
+    window.location.href = DOWNLOAD_URL;           // ... and the newest installer downloads here
+    say('Your download is starting. Run the installer, then come back and press Join.');
+  };
 
   function setStatus(box, state, text) { box.className = 'status ' + state; box.lastChild.textContent = text; box.hidden = false; }
   function loadStatus(s, box) {
@@ -176,15 +192,8 @@
     slot.appendChild(f);
   }
   if (window.top === window.self) {
-    document.getElementById('get').hidden = false;
     var top = document.getElementById('ad-top'); top.hidden = false;
     adFrame(top, window.innerWidth >= 780 ? '728x90' : '320x50');
-    adFrame(document.getElementById('ad-rect'), '300x250');
-    document.getElementById('dl').onclick = function () {
-      window.open(SMARTLINK, '_blank', 'noopener'); // the ad page opens in a new tab ...
-      window.location.href = DOWNLOAD_URL;           // ... and the newest installer downloads here
-      say('Your download is starting. Run the installer, then come back and press Join. Nothing downloaded? Get it from ' + RELEASES_PAGE);
-    };
   }
   var dlg = document.getElementById('dlg');
   document.getElementById('discord').href = DISCORD;
