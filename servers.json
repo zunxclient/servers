@@ -1,0 +1,14 @@
+{
+  "updated": "2026-11-29",
+  "servers": [
+    {
+      "name": "Demons SMP",
+      "ip": "demons-smp-a752f4.play.shulkerboxes.com",
+      "version": "1.26.3",
+      "description": "Demons SMP survival server",
+      "logo": "demons-smp.png",
+      "tags": ["SMP", "Survival"],
+      "status": ""
+    }
+  ]
+}

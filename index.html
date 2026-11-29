@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Zunx Server List</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  :root{--bg:#f5f6fa;--panel:#fff;--line:#dde0ea;--text:#15171f;--mute:#5d6477;--a:#5b6cff;--a-text:#fff;--chip:#eef0fb;--ok:#1a9b55;--bad:#c23b3b;--shadow:0 6px 20px rgba(20,24,50,.08)}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f1117;--panel:#181b25;--line:#2a2f3f;--text:#eceefa;--mute:#98a0b8;--a:#7c8bff;--a-text:#0f1117;--chip:#222638;--ok:#3ecf84;--bad:#ff7070;--shadow:0 6px 20px rgba(0,0,0,.35)}}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+  main{max-width:960px;margin:0 auto}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  header img{width:44px;height:44px;border-radius:12px;flex:none}
+  h1{margin:0;font-size:24px}
+  .sub{margin:0 0 16px;color:var(--mute)}
+  .bar{display:flex;gap:10px;margin-bottom:16px}
+  input[type=search]{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit}
+  input[type=search]:focus-visible,button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .card{display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+  .top{display:flex;gap:12px;align-items:center}
+  .logo{width:48px;height:48px;border-radius:10px;background:var(--chip);object-fit:cover;flex:none;display:grid;place-items:center;font-weight:800;color:var(--a)}
+  .name{font-weight:700;font-size:16px;overflow-wrap:anywhere}
+  .status{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+  .status.on .dot{background:var(--ok)} .status.off .dot{background:var(--bad)}
+  .status.on{color:var(--ok)} .status.off{color:var(--bad)}
+  .desc{color:var(--mute);margin:0;overflow-wrap:anywhere}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{padding:2px 9px;border-radius:999px;background:var(--chip);font-size:12px;color:var(--mute)}
+  .row{display:flex;gap:8px;align-items:center;margin-top:auto}
+  code{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:13px ui-monospace,Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  button{padding:8px 18px;border:0;border-radius:8px;background:var(--a);color:var(--a-text);font:inherit;font-weight:600;cursor:pointer}
+  button:active{transform:scale(.97)}
+  .empty{padding:36px 12px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:14px}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(460px,calc(100% - 32px));padding:12px 16px;border-radius:12px;background:var(--text);color:var(--bg);box-shadow:var(--shadow);font-size:14px}
+  .toast[hidden]{display:none}
+  @media (prefers-reduced-motion:no-preference){button{transition:transform .08s}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="zunx-logo.svg" alt="Zunx logo">
+    <h1>Zunx Server List</h1>
+  </header>
+  <p class="sub">Public Minecraft servers. Press Join to open the server in Zunx Client.</p>
+  <div class="bar"><input id="q" type="search" placeholder="Search servers…" aria-label="Search servers" autocomplete="off"></div>
+  <div id="list" class="grid" aria-live="polite"></div>
+  <div id="empty" class="empty" hidden></div>
+</main>
+<div id="toast" class="toast" role="status" hidden></div>
+<script>
+(function () {
+  var list = document.getElementById('list'), empty = document.getElementById('empty'), q = document.getElementById('q'), toast = document.getElementById('toast'), all = [], toastTimer;
+  var txt = function (v, n) { return typeof v === 'string' ? v.trim().slice(0, n) : ''; };
+  function clean(s) {
+    var name = txt(s && s.name, 40), ip = txt(s && s.ip, 259);
+    if (!name || !/^[A-Za-z0-9.\-:\[\]]{3,259}$/.test(ip)) return null;
+    var logo = txt(s.logo, 300), status = txt(s.status, 300);
+    return { name: name, ip: ip, version: txt(s.version, 20), description: txt(s.description, 160),
+      logo: (/^https:\/\//i.test(logo) || /^[\w.\-\/]+\.(png|webp|jpe?g|svg)$/i.test(logo)) ? logo : '',
+      status: /^https:\/\/raw\.githubusercontent\.com\//i.test(status) ? status : '',
+      tags: Array.isArray(s.tags) ? s.tags.slice(0, 4).map(function (t) { return txt(t, 16); }).filter(Boolean) : [] };
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function say(msg) { toast.textContent = msg; toast.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { toast.hidden = true; }, 9000); }
+  function copy(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).catch(function () { fallback(t); });
+    fallback(t); return Promise.resolve();
+  }
+  function fallback(t) { var a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); }
+
+  /* Join: ask the Zunx Client to open the server (zunx://join). If nothing opens, copy the address so the visitor can still get in. */
+  function join(s) {
+    var left = false, onLeave = function () { left = true; };
+    window.addEventListener('blur', onLeave); document.addEventListener('visibilitychange', onLeave);
+    var url = 'zunx://join?ip=' + encodeURIComponent(s.ip) + '&version=' + encodeURIComponent(s.version) + '&name=' + encodeURIComponent(s.name);
+    window.location.href = url;
+    setTimeout(function () {
+      window.removeEventListener('blur', onLeave); document.removeEventListener('visibilitychange', onLeave);
+      if (left) return;
+      copy(s.ip);
+      say('Zunx Client did not open. The address ' + s.ip + ' was copied: open Zunx Client > Servers > ' + s.name + ' > Join, or paste it in Multiplayer > Add Server.');
+    }, 1600);
+  }
+
+  function setStatus(box, state, text) { box.className = 'status ' + state; box.lastChild.textContent = text; box.hidden = false; }
+  function loadStatus(s, box) {
+    var done = function (online, now, max, updated, ttl) {
+      if (online && updated && ttl && Date.now() - updated > ttl) online = false; // plugin stopped reporting (crash / hosting asleep)
+      if (online) setStatus(box, 'on', now != null ? now + (max ? '/' + max : '') + ' online' : 'Online');
+      else setStatus(box, 'off', 'Offline');
+    };
+    var unknown = function () { box.hidden = true; };
+    if (s.status) { // written by the ZunxReward plugin into GitHub
+      fetch(s.status + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+        .then(function (d) { done(d.online === true, Number(d.players) || 0, Number(d.max) || 0, Number(d.updated) || 0, (Number(d.heartbeat) || 600) * 1500 + 60000); }).catch(unknown);
+    } else { // no GitHub status set: public status lookup
+      fetch('https://api.mcsrvstat.us/3/' + encodeURIComponent(s.ip)).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+        .then(function (d) { done(d.online === true, d.players ? d.players.online : null, d.players ? d.players.max : null, 0, 0); }).catch(unknown);
+    }
+  }
+
+  function card(s) {
+    var c = el('div', 'card'), top = el('div', 'top'), logo;
+    if (s.logo) { logo = el('img', 'logo'); logo.src = s.logo; logo.alt = ''; logo.referrerPolicy = 'no-referrer'; logo.loading = 'lazy'; logo.onerror = function () { logo.replaceWith(el('div', 'logo', s.name.charAt(0).toUpperCase())); }; }
+    else logo = el('div', 'logo', s.name.charAt(0).toUpperCase());
+    var st = el('div', 'status'); st.hidden = true; st.appendChild(el('span', 'dot')); st.appendChild(document.createTextNode(''));
+    top.appendChild(logo); top.appendChild(el('div', 'name', s.name)); top.appendChild(st); c.appendChild(top);
+    if (s.description) c.appendChild(el('p', 'desc', s.description));
+    var chips = el('div', 'chips'); if (s.version) chips.appendChild(el('span', 'chip', s.version)); s.tags.forEach(function (t) { chips.appendChild(el('span', 'chip', t)); });
+    if (chips.children.length) c.appendChild(chips);
+    var row = el('div', 'row'), b = el('button', '', 'Join'); row.appendChild(el('code', '', s.ip));
+    b.type = 'button'; b.onclick = function () { join(s); };
+    row.appendChild(b); c.appendChild(row);
+    loadStatus(s, st); return c;
+  }
+  function draw() {
+    var f = q.value.trim().toLowerCase(), r = all.filter(function (s) { return !f || (s.name + ' ' + s.ip + ' ' + s.version + ' ' + s.tags.join(' ')).toLowerCase().indexOf(f) >= 0; });
+    list.replaceChildren.apply(list, r.map(card));
+    empty.hidden = r.length > 0; empty.textContent = all.length ? 'No server matches your search.' : 'No servers listed yet.';
+  }
+  var t; q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(draw, 150); });
+  fetch('servers.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+    .then(function (d) { all = (Array.isArray(d && d.servers) ? d.servers : []).map(clean).filter(Boolean); draw(); })
+    .catch(function () { empty.hidden = false; empty.textContent = 'Could not load the server list. Try again later.'; });
+})();
+</script>
+</body>
+</html>
